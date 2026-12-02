@@ -82,8 +82,12 @@
     pubspec key. Getting the two confused produces a silent 404 and a fallback
     font.
   -->
-  <link rel="preload" href="assets/fonts/ClearSans-Regular-subset.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="assets/fonts/ClearSans-Bold-subset.ttf" as="font" type="font/ttf" crossorigin>
+  <!-- as="fetch", NOT as="font": Flutter downloads these with a plain fetch()
+       (FontLoader / the engine's font manifest), never as a CSS font, so an
+       as="font" preload is never used -- Chrome warns "preloaded but not used"
+       and the file is requested twice. crossorigin matches fetch()'s cors mode. -->
+  <link rel="preload" href="assets/fonts/ClearSans-Regular-subset.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/ClearSans-Bold-subset.ttf" as="fetch" crossorigin>
 
   <style>
     html, body {
@@ -401,7 +405,7 @@
        Root-relative: /arena/ is a sibling on both sites. arenaEmbedded tells it
        this page handles ?sandboxOffsetWeeks itself. -->
   <script>window.arenaEmbedded = true;</script>
-  <script type="module" src="/arena/js/nextUp-1d7897488e.js"></script>
-  <script src="flutter_bootstrap.js?version=202611260018" async></script>
+  <script type="module" src="/arena/js/nextUp-d076a2503a.js"></script>
+  <script src="flutter_bootstrap.js?version=202612012148" async></script>
 </body>
 </html>

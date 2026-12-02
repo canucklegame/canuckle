@@ -86,10 +86,14 @@
     them here too if they are ever renamed in pubspec.yaml.
     No flutter.js <script> tag: the custom web/flutter_bootstrap.js inlines it.
   -->
-  <link rel="preload" href="assets/fonts/ClearSans-Regular-subset.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="assets/fonts/ClearSans-Medium-subset.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="assets/fonts/ClearSans-Bold-subset.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="assets/fonts/MaterialIcons-Regular.otf" as="font" type="font/otf" crossorigin>
+  <!-- as="fetch", NOT as="font": Flutter downloads these with a plain fetch()
+       (FontLoader / the engine's font manifest), never as a CSS font, so an
+       as="font" preload is never used -- Chrome warns "preloaded but not used"
+       and the file is requested twice. crossorigin matches fetch()'s cors mode. -->
+  <link rel="preload" href="assets/fonts/ClearSans-Regular-subset.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/ClearSans-Medium-subset.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/ClearSans-Bold-subset.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/MaterialIcons-Regular.otf" as="fetch" crossorigin>
 
   <style>
     div.loadingscreen {
@@ -585,7 +589,7 @@
            deploy. Do not remove the query string: the scripts warn if they
            cannot find it, and without it returning visitors can keep a stale
            bootstrap (and so a stale main.dart.js?v=). -->
-      <script src="flutter_bootstrap.js?version=202611260055" async></script>
+      <script src="flutter_bootstrap.js?version=202612012143" async></script>
     </div>
   </div>
 </body>
