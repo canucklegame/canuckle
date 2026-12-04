@@ -5,9 +5,33 @@ The emoji images in assets/emoji/ (and the logo and share image made from
 them, tools/emoku_logo.svg and web/images/emoku_*) are from Noto Emoji
 (https://github.com/googlefonts/noto-emoji, 2D/svg/), under the Apache
 License, Version 2.0, per that folder's LICENSE file, reproduced below.
-Changes: tools/clean_svgs.py removed Adobe Illustrator metadata from four of
-them (emoji_u1f3a9, emoji_u1f433, emoji_u1f43b_200d_2744, emoji_u1f952);
-what is drawn is unchanged.
+Changes: tools/clean_svgs.py removed Adobe Illustrator metadata from some of
+them (emoji_u1f3a9, emoji_u1f433, emoji_u1f43b_200d_2744, emoji_u1f952,
+emoji_u1f369, emoji_u1f3d3, emoji_u1f573, emoji_u1f680, emoji_u1f94d,
+emoji_u1fa90); what is drawn is unchanged. Others are recoloured copies of Noto
+emoji, every colour moved to one hue so the emoji matches its colour slot
+(and number_1.svg to number_9.svg are the keycaps emoji_u0031_20e3 to
+emoji_u0039_20e3 with the key recoloured to each slot's colour):
+alien_green.svg (from emoji_u1f47d), asteroid_brown.svg (emoji_u1faa8),
+frisbee_purple.svg (emoji_u1f94f), note_blue.svg (emoji_u1f3b5) and
+notes_purple.svg (emoji_u1f3b6). Others have only some parts recoloured:
+sled_purple.svg (emoji_u1f6f7; the slats and runners made purple) and
+clown_orange.svg (emoji_u1f921; the hair and mouth paint made orange),
+wizard_blue.svg (emoji_u1f9d9_200d_2642; the hat and robe made blue),
+angry_red.svg (emoji_u1f621; the face made red), crab_red.svg
+(emoji_u1f980; the shell made red), mushroom_red.svg (emoji_u1f344; the cap
+made red) candy_red.svg (emoji_u1f36c; the sweet made red), and the Smileys
+set's faces, each with one feature recoloured: heart_eyes_red.svg
+(emoji_u1f60d; the hearts), money_face_green.svg (emoji_u1f911; the dollar
+eyes and tongue), joy_blue.svg (emoji_u1f602; the tears),
+tongue_wink_orange.svg (emoji_u1f61c; the tongue), star_struck_purple.svg
+(emoji_u1f929; the star eyes) and halo_white.svg (emoji_u1f607; the halo
+made white, with a grey outline and its inner shading removed). The logo's
+gem, gem_blue.svg (emoji_u1f48e), is a deeper blue. Each
+changed file also says so in a comment at its top.
+
+maple_red.svg and hockey_black.svg are not Noto Emoji: they are Canoku's own
+art (Canuckle Games).
 
 --------------------------------------------------------------------------
 noto-emoji/2D/svg/LICENSE:
