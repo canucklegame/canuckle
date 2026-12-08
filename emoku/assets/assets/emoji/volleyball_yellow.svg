@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Drawn in a 900-unit frame (the reference photo's), scaled to 128 -->
+  <defs>
+    <clipPath id="ball"><circle cx="450" cy="450" r="420"/></clipPath>
+    <radialGradient id="shade" cx="330" cy="300" r="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#3A2400" stop-opacity="0.38"/>
+    </radialGradient>
+    <radialGradient id="shine" cx="330" cy="250" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="scale(0.14222)">
+    <g clip-path="url(#ball)">
+      <!-- The yellow ball -->
+      <rect width="900" height="900" fill="#FFC72C"/>
+      <!-- Seams between the yellow panels -->
+      <g fill="none" stroke="#B07A00" stroke-opacity="0.55" stroke-width="5" stroke-linecap="round">
+        <path d="M560,395 C600,500 640,600 650,700"/>
+        <path d="M650,700 C730,660 800,630 880,600"/>
+        <path d="M650,700 C600,780 560,840 520,890"/>
+        <path d="M455,360 C430,250 410,160 400,40"/>
+        <path d="M400,40 C560,60 690,110 790,190"/>
+        <path d="M175,590 C110,610 60,610 25,600"/>
+      </g>
+      <!-- The three blue bands, meeting left of centre -->
+      <g fill="#2D44B8" stroke="#1A2880" stroke-opacity="0.6" stroke-width="5">
+        <!-- up and to the right -->
+        <path d="M262,385 C360,378 450,360 530,300 C600,245 680,190 790,168 L920,150 L920,360 L870,352 C760,345 680,360 600,392 C500,432 390,456 272,452 Z"/>
+        <!-- up and to the left -->
+        <path d="M258,392 C244,300 222,205 160,128 L-20,120 L-20,300 L42,306 C125,332 192,402 238,454 Z"/>
+        <!-- down, sweeping to the right at the bottom -->
+        <path d="M300,466 C332,560 292,682 452,920 L262,920 C158,722 168,580 230,462 Z"/>
+      </g>
+      <!-- Where they meet -->
+      <path d="M248,380 L310,470 L222,468 Z" fill="#2D44B8"/>
+      <g fill="none" stroke="#1A2880" stroke-opacity="0.6" stroke-width="5" stroke-linecap="round">
+        <path d="M268,452 L238,454"/>
+        <path d="M262,385 L258,392"/>
+        <path d="M272,452 L300,466"/>
+      </g>
+      <!-- Light from the upper left, shade to the lower right -->
+      <rect width="900" height="900" fill="url(#shine)"/>
+      <rect width="900" height="900" fill="url(#shade)"/>
+    </g>
+  </g>
+</svg>
