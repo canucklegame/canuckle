@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<!-- Past Canuckle words: every answer up to yesterday, by puzzle number or
+     A to Z, for players who keep a list beside them (e.g. on an iPad).
+     Plain HTML/JS, no Flutter. Reads Canuckle's archive summary docs
+     (canuckleArchive / canucklePlusArchive, 1,000 answers to a doc; see
+     lib/words.dart and gamesHub/firebase/COST_PLAN.md item 3) through the
+     Firestore REST API: two or three reads per refresh. Those docs also hold
+     upcoming answers, so the page itself stops at yesterday's puzzle (today's
+     only when the player asks), using the same numbering as the game
+     (gamesHub/admin/js/dates.js). It refreshes when it comes back on screen
+     and just after midnight. Copied to the site's pastwords/ folder by
+     deploy_to_site.ps1 and deploy_to_io.ps1. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Past Canuckle Words</title>
+  <meta name="description" content="Every past Canuckle and Canuckle+ word, by puzzle number or A to Z. Updated every day.">
+  <link rel="icon" type="image/png" href="/images/canuckle_logo_32x32.png">
+  <link rel="apple-touch-icon" href="/images/canuckle_logo_192x192.png">
+  <meta name="apple-mobile-web-app-title" content="Past Words">
+  <style>
+    :root {
+      --red: #d52b1e;
+      --ink: #1f1f1f;
+      --muted: #6b6b6b;
+      --line: #e3e3e3;
+      --paper: #ffffff;
+      --tint: #fbf3f2;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      font: 20px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    header {
+      position: sticky; top: 0; z-index: 2;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px 10px;
+    }
+    .title { display: flex; align-items: center; gap: 12px; }
+    .title img { width: 44px; height: 44px; border-radius: 8px; }
+    h1 { margin: 0; font-size: 26px; line-height: 1.15; }
+    h1 a { color: inherit; text-decoration: none; }
+    #status { color: var(--muted); font-size: 15px; margin-top: 2px; }
+    #status.warn { color: #a15c00; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; }
+    .seg { display: inline-flex; border: 2px solid var(--red); border-radius: 10px; overflow: hidden; }
+    .seg button {
+      font: inherit; font-size: 17px; font-weight: 600;
+      border: 0; background: var(--paper); color: var(--red);
+      padding: 7px 14px; cursor: pointer; min-height: 44px;
+    }
+    .seg button + button { border-left: 2px solid var(--red); }
+    .seg button[aria-pressed="true"] { background: var(--red); color: #fff; }
+    #find {
+      font: inherit; font-size: 18px; text-transform: uppercase;
+      width: 9.5em; min-height: 44px; padding: 6px 10px;
+      border: 2px solid var(--line); border-radius: 10px;
+    }
+    #find:focus { outline: none; border-color: var(--red); }
+    .check { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--muted); min-height: 44px; }
+    .check input { width: 22px; height: 22px; accent-color: var(--red); }
+    #letters { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    #letters a {
+      display: inline-block; min-width: 34px; padding: 4px 0; text-align: center;
+      font-weight: 700; font-size: 17px; color: var(--red); text-decoration: none;
+      border-radius: 6px; background: var(--tint);
+    }
+    #letters a.empty { color: #c9c9c9; background: none; pointer-events: none; }
+    main { padding: 8px 16px 48px; }
+    #count { color: var(--muted); font-size: 16px; margin: 6px 0 10px; }
+
+    /* Both views: as many columns as fit, filled across then down, so each
+       screenful reads in order without scrolling back up (printing uses
+       newspaper columns instead, below). A letter heading spans the row. */
+    .cols {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2em, 1fr));
+      column-gap: 14px;
+    }
+    .plus .cols { grid-template-columns: repeat(auto-fill, minmax(8.6em, 1fr)); }
+    .duo.by-number .cols { grid-template-columns: repeat(auto-fill, minmax(12.4em, 1fr)); }
+    .cols i { color: var(--muted); font-style: normal; margin: 0 -0.1em; }
+    .cols h2 { grid-column: 1 / -1; scroll-margin-top: 240px; }
+    .cols > div {
+      break-inside: avoid; padding: 3px 0; border-bottom: 1px solid #f0f0f0;
+      display: flex; align-items: baseline; gap: 0.45em; white-space: nowrap;
+    }
+    .cols .n {
+      color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums;
+      min-width: 2.9em; text-align: right;
+    }
+    .cols b { font-size: 21px; letter-spacing: 0.07em; }
+    .cols .today b { color: var(--red); }
+    .cols h2 {
+      break-after: avoid; margin: 10px 0 2px; font-size: 20px; color: var(--red);
+      border-bottom: 2px solid var(--red); line-height: 1.3;
+    }
+    .cols h2:first-child { margin-top: 0; }
+
+    .empty-msg { color: var(--muted); font-style: italic; }
+    #again { font: inherit; font-size: 16px; margin-left: 8px; }
+
+    @media (max-width: 520px) {
+      body { font-size: 18px; }
+      h1 { font-size: 22px; }
+      .cols b { font-size: 19px; }
+    }
+
+    @media print {
+      header { position: static; border: 0; padding: 0; }
+      .controls, #letters, #again { display: none !important; }
+      body { font-size: 10pt; }
+      main { padding: 0; }
+      .cols, .plus .cols, .duo.by-number .cols { display: block; columns: 6; column-gap: 12px; }
+      .duo.by-number .cols { columns: 4; }
+      .cols > div { border: 0; padding: 1px 0; }
+      .cols b { font-size: 11pt; }
+      .cols .n { font-size: 8pt; }
+      .cols h2 { font-size: 12pt; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <a href="/"><img src="/images/canuckle_logo_96x96.png" alt=""></a>
+      <div>
+        <h1 id="heading"><a href="/">Past Canuckle Words</a></h1>
+        <div id="status">Loading…</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Game">
+        <button type="button" data-game="canuckle">Canuckle</button>
+        <button type="button" data-game="plus">Canuckle+</button>
+        <button type="button" data-game="duo">Duo</button>
+      </div>
+      <div class="seg" role="group" aria-label="Order">
+        <button type="button" data-view="number">By number</button>
+        <button type="button" data-view="az">A to Z</button>
+      </div>
+      <div class="seg" id="newest"><button type="button" id="newestBtn"></button></div>
+      <input id="find" type="search" placeholder="Find…" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Find a word">
+      <label class="check"><input type="checkbox" id="showToday"> Show today’s word</label>
+      <label class="check" id="awakeLabel" hidden><input type="checkbox" id="awake"> Keep screen on</label>
+    </div>
+    <div id="letters" hidden></div>
+  </header>
+  <main>
+    <div id="count"></div>
+    <div id="list"></div>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ----- Firestore (public reads; Canuckle's web app key) -----
+    var API_KEY = 'AIzaSyCKMCGkDrYFUIAe67sgg1lw0CbkTH02F9A';
+    var DOCS = 'https://firestore.googleapis.com/v1/projects/canuckle-c2157/databases/(default)/documents/';
+
+    // ----- Puzzle numbering (as gamesHub/admin/js/dates.js) -----
+    var DAY = 86400000;
+    function epochDay(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / DAY); }
+    function todayEd() { var n = new Date(); return epochDay(n.getFullYear(), n.getMonth() + 1, n.getDate()); }
+    var ORIGINAL_START = epochDay(2022, 2, 10);
+    var ORIGINAL_END = epochDay(2022, 7, 1);
+    var CANUCKLE_START = epochDay(2022, 10, 4);
+    var PLUS_START = epochDay(2025, 3, 31);
+
+    // Duo #1 (index 120001) is 2026-11-02. On the sandbox every launch date
+    // moves earlier by the testers' week offset, as in the game
+    // (lib/launch_dates.dart): ?sandboxOffsetWeeks=N, else the saved
+    // 'flutter.sandboxOffsetWeeks', else 5. This page only reads it.
+    var DUO_START = (function () {
+      var start = epochDay(2026, 11, 2);
+      var h = location.hostname;
+      if (!(/github\.io$/.test(h) || h === 'localhost' || h === '127.0.0.1')) return start;
+      function weeks(v) {
+        var s = String(v == null ? '' : v).trim().replace(/^"(-?\d+)"$/, '$1');
+        return /^-?\d+$/.test(s) ? +s : null;
+      }
+      var w = weeks(new URLSearchParams(location.search).get('sandboxOffsetWeeks'));
+      if (w == null) { try { w = weeks(localStorage.getItem('flutter.sandboxOffsetWeeks')); } catch (e) {} }
+      return start - 7 * (w == null ? 5 : w);
+    })();
+
+    var GAMES = {
+      canuckle: {
+        name: 'Canuckle',
+        collection: 'canuckleArchive',
+        edForIndex: function (i) { return i <= 142 ? ORIGINAL_START + i - 1 : CANUCKLE_START + i - 143; },
+        indexForEd: function (ed) {
+          if (ed < ORIGINAL_START) return null;
+          if (ed <= ORIGINAL_END) return ed - ORIGINAL_START + 1;
+          if (ed < CANUCKLE_START) return null;
+          return ed - CANUCKLE_START + 143;
+        },
+        label: function (i) { return i; },
+        todayWord: 'today’s word'
+      },
+      plus: {
+        name: 'Canuckle+',
+        collection: 'canucklePlusArchive',
+        edForIndex: function (i) { return PLUS_START + (i - 60001) * 7; },
+        indexForEd: function (ed) { return ed < PLUS_START ? null : Math.floor((ed - PLUS_START) / 7) + 60001; },
+        label: function (i) { return i - 60000; },
+        todayWord: 'this week’s word'
+      },
+      // A Duo day is two earlier Canuckle puzzles: its summary holds their
+      // numbers ({puzzles: {"<index>": [daily, daily]}}), read against
+      // Canuckle's answers.
+      duo: {
+        name: 'Canuckle Duo',
+        collection: 'canuckleDuoArchive',
+        edForIndex: function (i) { return DUO_START + i - 120001; },
+        indexForEd: function (ed) { return ed < DUO_START ? null : ed - DUO_START + 120001; },
+        label: function (i) { return i - 120000; },
+        todayWord: 'today’s words'
+      }
+    };
+
+    function dateText(ed) {
+      return new Date(ed * DAY).toLocaleDateString('en-CA', {
+        timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
+      });
+    }
+
+    // Answers are stored as base64 of the word (gamesHub/admin/js/codec.js).
+    function decode(s) {
+      try {
+        var bin = atob(s), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes).trim().toUpperCase();
+      } catch (e) { return ''; }
+    }
+
+    // ----- Settings, kept between visits -----
+    function setting(key, fallback) {
+      try { var v = localStorage.getItem('pastwords.' + key); return v == null ? fallback : JSON.parse(v); }
+      catch (e) { return fallback; }
+    }
+    function save(key, value) {
+      try { localStorage.setItem('pastwords.' + key, JSON.stringify(value)); } catch (e) {}
+    }
+    var params = new URLSearchParams(location.search);
+    var state = {
+      game: params.get('plus') === 'true' ? 'plus' : params.get('duo') === 'true' ? 'duo' : setting('game', 'canuckle'),
+      view: setting('view', 'number'),
+      newestFirst: setting('newestFirst', false),
+      showToday: setting('showToday', false),
+      find: ''
+    };
+    if (!GAMES[state.game]) state.game = 'canuckle';
+    if (state.view !== 'az') state.view = 'number';
+
+    // ----- Data: {game: {index: WORD, or [WORD, WORD] for Duo}}, cached so
+    // the page opens instantly -----
+    var answers = { canuckle: null, plus: null, duo: null };
+    var fetchedAt = { canuckle: 0, plus: 0, duo: 0 };
+    var fetchedDay = { canuckle: 0, plus: 0, duo: 0 };
+    var failed = { canuckle: false, plus: false, duo: false };
+    (function loadCache() {
+      var c = setting('cache', null);
+      if (!c) return;
+      for (var g in GAMES) {
+        if (c[g] && c[g].answers) { answers[g] = c[g].answers; fetchedAt[g] = c[g].at || 0; }
+      }
+    })();
+    function saveCache() {
+      var c = {};
+      for (var g in GAMES) if (answers[g]) c[g] = { answers: answers[g], at: fetchedAt[g] };
+      save('cache', c);
+    }
+
+    // Every entry of [field] in [collection]'s summary docs, by index.
+    function readSummaries(collection, field) {
+      return fetch(DOCS + collection + '?pageSize=100&key=' + API_KEY, { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) {
+          var out = {};
+          (j.documents || []).forEach(function (doc) {
+            var map = doc.fields && doc.fields[field] && doc.fields[field].mapValue;
+            var f = (map && map.fields) || {};
+            Object.keys(f).forEach(function (k) { if (/^\d+$/.test(k)) out[k] = f[k]; });
+          });
+          return out;
+        });
+    }
+    function decodeAll(entries) {
+      var out = {};
+      Object.keys(entries).forEach(function (k) {
+        var w = entries[k].stringValue ? decode(entries[k].stringValue) : '';
+        if (w) out[k] = w;
+      });
+      return out;
+    }
+
+    var loading = {};
+    function refresh(game) {
+      if (loading[game]) return loading[game];
+      var load = game === 'duo'
+        ? Promise.all([readSummaries('canuckleDuoArchive', 'puzzles'), readSummaries('canuckleArchive', 'answers')])
+          .then(function (r) {
+            var daily = decodeAll(r[1]), out = {};
+            Object.keys(r[0]).forEach(function (k) {
+              var picks = ((r[0][k].arrayValue || {}).values || []).map(function (v) { return daily[v.integerValue]; });
+              if (picks.length && picks.every(Boolean)) out[k] = picks;
+            });
+            return out;
+          })
+        : readSummaries(GAMES[game].collection, 'answers').then(decodeAll);
+      loading[game] = load
+        .then(function (out) {
+          if (!Object.keys(out).length) throw new Error('no answers');
+          answers[game] = out;
+          fetchedAt[game] = Date.now();
+          fetchedDay[game] = todayEd();
+          failed[game] = false;
+          saveCache();
+        })
+        .catch(function () { failed[game] = true; })
+        .then(function () { loading[game] = null; if (game === state.game) render(); });
+      return loading[game];
+    }
+
+    // Refresh when the page is shown again after a new day or an hour away.
+    function refreshIfStale() {
+      var g = state.game;
+      if (fetchedDay[g] !== todayEd() || Date.now() - fetchedAt[g] > 3600000) refresh(g);
+      else render();
+    }
+
+    // ...and just after each midnight, for a page left open overnight.
+    function scheduleMidnight() {
+      var n = new Date();
+      var next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 30);
+      setTimeout(function () { refresh(state.game); scheduleMidnight(); }, next - n);
+    }
+
+    // ----- Rendering -----
+    var el = function (id) { return document.getElementById(id); };
+
+    // The puzzles to show: {i, words: [WORD] (two for Duo), today}. With a
+    // search, a Duo day shows when either word matches.
+    function visibleEntries() {
+      var game = GAMES[state.game];
+      var current = game.indexForEd(todayEd());
+      if (current == null) current = 0;
+      var last = state.showToday ? current : current - 1;
+      var all = answers[state.game] || {};
+      var find = state.find;
+      var list = [];
+      Object.keys(all).forEach(function (k) {
+        var i = +k;
+        if (i > last) return;
+        var words = [].concat(all[k]);
+        if (find && !words.some(function (w) { return w.indexOf(find) >= 0; })) return;
+        list.push({ i: i, words: words, today: i === current });
+      });
+      return { list: list, last: last, current: current };
+    }
+
+    function render() {
+      var game = GAMES[state.game];
+      document.title = 'Past ' + game.name + ' Words';
+      el('heading').firstChild.textContent = 'Past ' + game.name + ' Words';
+
+      document.querySelectorAll('[data-game]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.dataset.game === state.game));
+      });
+      document.querySelectorAll('[data-view]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+      });
+      el('newest').hidden = state.view !== 'number';
+      el('newestBtn').textContent = state.newestFirst ? 'Newest first' : 'Oldest first';
+      el('showToday').checked = state.showToday;
+      el('showToday').parentNode.lastChild.textContent = ' Show ' + game.todayWord;
+
+      var status = el('status');
+      var list = el('list');
+      if (!answers[state.game]) {
+        status.className = failed[state.game] ? 'warn' : '';
+        status.innerHTML = failed[state.game]
+          ? 'Couldn’t load the words. Check the internet connection. <button id="again" type="button">Try again</button>'
+          : 'Loading…';
+        list.textContent = '';
+        el('count').textContent = '';
+        el('letters').hidden = true;
+        return;
+      }
+
+      var v = visibleEntries();
+      var through = v.last >= 1 ? 'Through #' + game.label(v.last) + ' (' + dateText(game.edForIndex(v.last)) + ')' : '';
+      if (failed[state.game]) {
+        status.className = 'warn';
+        status.innerHTML = through + '. Couldn’t check for updates. <button id="again" type="button">Try again</button>';
+      } else {
+        status.className = '';
+        status.textContent = through + '. Updates every day.';
+      }
+
+      // A to Z lists each word on its own (a Duo day's two separately, and
+      // with a search only the ones that match).
+      var items = v.list;
+      if (state.view === 'az') {
+        items = [];
+        v.list.forEach(function (e) {
+          e.words.forEach(function (w) {
+            if (!state.find || w.indexOf(state.find) >= 0) items.push({ i: e.i, words: [w], today: e.today });
+          });
+        });
+      }
+      var n = items.length;
+      var noun = state.game === 'duo' && state.view === 'number' ? 'puzzle' : 'word';
+      el('count').textContent = (n === 1 ? '1 ' + noun : n.toLocaleString('en-CA') + ' ' + noun + 's') +
+        (state.find ? ' with “' + state.find + '”' : '');
+
+      if (!n) {
+        list.innerHTML = '<p class="empty-msg">No words match.</p>';
+        el('letters').hidden = true;
+        return;
+      }
+
+      // One entry: "#12 WORD" (Duo: "#12 WORD · WORD"), the date in its
+      // tooltip (tap or hover).
+      function row(e) {
+        return '<div' + (e.today ? ' class="today"' : '') + ' title="' + dateText(game.edForIndex(e.i)) +
+          '"><span class="n">#' + game.label(e.i) + '</span><b>' +
+          e.words.join('</b><i>·</i><b>') + '</b></div>';
+      }
+      var html = ['<div class="cols">'];
+      if (state.view === 'number') {
+        el('letters').hidden = true;
+        items.sort(function (a, b) { return state.newestFirst ? b.i - a.i : a.i - b.i; });
+        items.forEach(function (e) { html.push(row(e)); });
+      } else {
+        // Each letter's heading spans the row; the letter bar jumps to it.
+        items.sort(function (a, b) {
+          var x = a.words[0], y = b.words[0];
+          return x < y ? -1 : x > y ? 1 : a.i - b.i;
+        });
+        var seen = {}, letter = '';
+        items.forEach(function (e) {
+          if (e.words[0][0] !== letter) {
+            letter = e.words[0][0];
+            seen[letter] = true;
+            html.push('<h2 id="L-' + letter + '">' + letter + '</h2>');
+          }
+          html.push(row(e));
+        });
+        el('letters').innerHTML = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(function (L) {
+          return seen[L] ? '<a href="#L-' + L + '">' + L + '</a>' : '<a class="empty">' + L + '</a>';
+        }).join('');
+        el('letters').hidden = false;
+      }
+      html.push('</div>');
+      list.className = state.game + (state.view === 'number' ? ' by-number' : '');
+      list.innerHTML = html.join('');
+    }
+
+    // ----- Controls -----
+    document.addEventListener('click', function (ev) {
+      var t = ev.target.closest('button, a');
+      if (!t) return;
+      if (t.dataset.game) {
+        state.game = t.dataset.game; save('game', state.game);
+        render(); refreshIfStale();
+      } else if (t.dataset.view) {
+        state.view = t.dataset.view; save('view', state.view); render();
+        window.scrollTo(0, 0);
+      } else if (t.id === 'again') {
+        refresh(state.game); render();
+      } else if (t.id === 'newestBtn') {
+        state.newestFirst = !state.newestFirst; save('newestFirst', state.newestFirst); render();
+      } else if (t.closest('#letters') && t.hash) {
+        // Scroll below the sticky header rather than under it.
+        ev.preventDefault();
+        var target = document.querySelector(t.hash);
+        if (target) {
+          var top = target.getBoundingClientRect().top + window.scrollY - document.querySelector('header').offsetHeight - 8;
+          window.scrollTo({ top: top, behavior: 'smooth' });
+        }
+      }
+    });
+    el('find').addEventListener('input', function () {
+      state.find = this.value.toUpperCase().replace(/[^A-Z]/g, '');
+      render();
+    });
+    el('showToday').addEventListener('change', function () {
+      state.showToday = this.checked; save('showToday', state.showToday); render();
+    });
+
+    // Keep the screen on (iPadOS 16.4+ and most browsers), for a list left open.
+    var lock = null;
+    function wantAwake() { return el('awake').checked; }
+    function requestLock() {
+      if (!wantAwake() || lock || document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then(function (l) {
+        lock = l; l.addEventListener('release', function () { lock = null; });
+      }).catch(function () {});
+    }
+    if ('wakeLock' in navigator) {
+      el('awakeLabel').hidden = false;
+      el('awake').checked = setting('awake', false);
+      el('awake').addEventListener('change', function () {
+        save('awake', wantAwake());
+        if (wantAwake()) requestLock(); else if (lock) lock.release();
+      });
+      requestLock();
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      if ('wakeLock' in navigator) requestLock();
+      refreshIfStale();
+    });
+
+    render();
+    refresh(state.game);
+    scheduleMidnight();
+  })();
+  </script>
+</body>
+</html>
